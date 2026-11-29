@@ -6,8 +6,8 @@ name: Keep Render awake
 #
 # GitHub throttles scheduled workflows on quiet repositories (a "*/10" schedule ran
 # only every few hours), so each run stays alive and pings every 10 minutes for
-# 5 h 40 min. Runs queue one behind another rather than cancelling, so coverage is
-# continuous even when GitHub starts them late. Free for public repositories.
+# 5 h 40 min, and queues its successor as it starts, so runs follow each other back to
+# back. Free for public repositories.
 #
 # One always-on free service uses about 744 of Render's 750 free hours a month.
 # GitHub pauses schedules in repos with no commits for 60 days; re-enable them from
@@ -18,7 +18,9 @@ on:
     - cron: "*/30 * * * *"
   workflow_dispatch:
 
-permissions: {}
+# actions: write lets each run queue the next one (see the first step).
+permissions:
+  actions: write
 
 concurrency:
   group: keep-awake
@@ -32,6 +34,16 @@ jobs:
       APP_URL: ${{ vars.RENDER_URL || 'https://sheshield-y9jp.onrender.com' }}
       ROUNDS: 34
     steps:
+      # Scheduled runs on quiet repositories start hours late, which left Render asleep
+      # between runs. So each run queues the next one straight away: the concurrency group
+      # holds it until this run ends, and pings continue back to back. The cron above only
+      # restarts the chain if it ever breaks. (GITHUB_TOKEN is allowed to start
+      # workflow_dispatch runs.)
+      - name: Queue the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keep-awake.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.ref_name }}"
+
       - name: Ping every 10 minutes
         run: |
           ok=0
