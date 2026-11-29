@@ -98,10 +98,10 @@ Vercel only receives the static pages and assets (`scripts/vercel-build.js` copi
 
 ## Keeping the app awake
 
-`.github/workflows/keep-awake.yml` calls `/api/public_stats.php` every 10 minutes, so Render never reaches its 15-minute sleep timer. Each ping also runs a few small queries, well inside TiDB's free monthly allowance. GitHub throttles scheduled jobs on quiet repositories, so each run stays alive for 5 h 40 min and pings in a loop, with runs queued back to back. It is free for public repositories.
+`.github/workflows/keep-awake.yml` calls `/api/public_stats.php` every 10 minutes, so Render never reaches its 15-minute sleep timer. Each ping also runs a few small queries, well inside TiDB's free monthly allowance. GitHub throttles scheduled jobs on quiet repositories, so each run stays alive for 5 h 40 min, pings in a loop, and queues the next run as it starts, so there is no gap between runs. The half-hourly schedule only restarts the chain if it ever breaks. It is free for public repositories.
 
 - One always-on free service uses about 744 of Render's 750 free hours a month, so keep only one free service running in the workspace.
-- GitHub sometimes delays scheduled runs at busy times, so an occasional cold start can still happen. For a stricter check, also add a free monitor at https://uptimerobot.com pointing at the same URL every 5 minutes.
+- If a run fails or is cancelled the chain can break until the next scheduled run starts, which on a quiet repository can take a few hours. For a stricter check, also add a free monitor at https://uptimerobot.com pointing at the same URL every 5 minutes.
 - GitHub pauses schedules in repositories with no commits for 60 days. Re-enable it from the **Actions** tab.
 - To run it by hand: **Actions** → **Keep Render awake** → **Run workflow**.
 
